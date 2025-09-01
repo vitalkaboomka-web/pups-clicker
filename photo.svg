@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="680" viewBox="0 0 1024 680">
+  <defs>
+    <linearGradient id="g" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0%" stop-color="#3043a2"/>
+      <stop offset="100%" stop-color="#0f1220"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1024" height="680" fill="url(#g)" />
+  <g transform="translate(512,340)">
+    <circle r="220" fill="rgba(255,255,255,0.05)"/>
+    <circle r="300" fill="rgba(255,255,255,0.03)"/>
+    <text x="0" y="-10" text-anchor="middle" font-size="64" fill="#e8ebff" font-family="Segoe UI, Arial, sans-serif" font-weight="700">Замените фото</text>
+    <text x="0" y="56" text-anchor="middle" font-size="28" fill="#b7c7ff" font-family="Segoe UI, Arial, sans-serif">кликер работает по любой картинке</text>
+    <text x="0" y="110" text-anchor="middle" font-size="18" fill="#b7c7ff" font-family="Segoe UI, Arial, sans-serif" opacity="0.85">файл: photo.svg</text>
+    <text x="0" y="150" text-anchor="middle" font-size="18" fill="#b7c7ff" font-family="Segoe UI, Arial, sans-serif" opacity="0.85">или нажмите «Сменить фото»</text>
+  </g>
+</svg>

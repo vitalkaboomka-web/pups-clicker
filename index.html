@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Пупс-кликер</title>
+  <meta name="description" content="Кликер с круглым фото, мини-взрывом и аниме-стайл звуком." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text y='50%' x='50%' dominant-baseline='middle' text-anchor='middle' font-size='48'>👶</text></svg>">
+  <style>
+    :root { --bg:#0f1220; --text:#e8ebff; --accent:#7aa2ff; --glass:rgba(255,255,255,.08); }
+    *{box-sizing:border-box} html,body{height:100%}
+    body{
+      margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Arial;
+      background: radial-gradient(1000px 600px at 50% -20%, #1d2240 0%, var(--bg) 60%);
+      color:var(--text); display:grid; place-items:center;
+    }
+    .app{width:min(920px,92vw); padding:20px}
+    .hud{display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px}
+    .title{font-weight:700; font-size:clamp(22px,4vw,34px); letter-spacing:.3px;
+      background:linear-gradient(90deg,#fff,#b7c7ff,#e8ebff); -webkit-background-clip:text; background-clip:text; color:transparent}
+    .stats{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+    .pill{background:var(--glass); border:1px solid rgba(255,255,255,.08); padding:8px 12px; border-radius:999px; font-weight:600; backdrop-filter:blur(6px)}
+    .controls{display:flex; gap:8px; flex-wrap:wrap}
+    button{border:1px solid rgba(255,255,255,.12); background:linear-gradient(180deg,rgba(255,255,255,.08), rgba(255,255,255,.04));
+      color:var(--text); padding:10px 14px; border-radius:12px; font-weight:600; cursor:pointer; transition:transform .06s, filter .2s}
+    button:hover{filter:brightness(1.1)} button:active{transform:scale(.98)}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02)); border:1px solid rgba(255,255,255,.12);
+      border-radius:20px; padding:16px; box-shadow:0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06)}
+    .stage{position:relative; display:grid; place-items:center; overflow:hidden; min-height:46vh; border-radius:16px;
+      background:radial-gradient(800px 500px at 50% 10%, rgba(122,162,255,.15), transparent 60%)}
+    .photo{width:min(420px,70vw); aspect-ratio:1/1; object-fit:cover; border-radius:50%; user-select:none; -webkit-user-drag:none;
+      border:3px solid rgba(255,255,255,.35); box-shadow:0 12px 40px rgba(0,0,0,.45), inset 0 0 0 3px rgba(0,0,0,.15);
+      transition:transform .06s ease, filter .15s ease; cursor:pointer}
+    .photo:active,.photo.active{transform:scale(.985); filter:brightness(1.06)}
+    .floating{position:fixed; left:0; top:0; pointer-events:none; font-weight:800; text-shadow:0 2px 10px rgba(0,0,0,.45);
+      animation:floatUp .8s ease-out forwards; will-change:transform, opacity}
+    @keyframes floatUp{0%{transform:translate(-50%,-50%) translateY(0) scale(1); opacity:1}
+      100%{transform:translate(-50%,-50%) translateY(-80px) scale(1.1); opacity:0}}
+    .particle{position:fixed; left:0; top:0; width:8px; height:8px; border-radius:50%; background:white; box-shadow:0 0 12px rgba(255,255,255,.7);
+      pointer-events:none; opacity:1; transform:translate(-50%,-50%) translate(0,0); transition:transform .6s cubic-bezier(.15,.85,.25,1), opacity .6s ease-out}
+    .shockwave{position:fixed; left:0; top:0; width:12px; height:12px; border-radius:50%; border:2px solid rgba(255,255,255,.7);
+      box-shadow:0 0 16px rgba(122,162,255,.8), inset 0 0 12px rgba(122,162,255,.6); transform:translate(-50%,-50%) scale(.2);
+      opacity:.9; pointer-events:none; transition:transform .5s ease-out, opacity .5s ease-out}
+    .footer{margin-top:14px; opacity:.7; font-size:14px}
+    .small{font-size:13px; opacity:.8}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="hud">
+      <div class="title">Пупс-кликер</div>
+      <div class="stats">
+        <div class="pill">Пупсов: <span id="count">0</span></div>
+        <div class="pill small">Рекорд: <span id="best">0</span></div>
+      </div>
+      <div class="controls">
+        <button id="reset">Сбросить</button>
+        <button id="swap">Сменить фото</button>
+        <button id="soundToggle" aria-pressed="true">Звук: вкл</button>
+      </div>
+    </div>
+
+    <div class="card stage" id="stage">
+      <img id="photo" class="photo" src="photo.png" alt="Фото для кликов" draggable="false" />
+    </div>
+    <div class="footer small">
+      Кликни по кругу — «+1 пупс», мини‑взрыв и аниме‑стайл голосовой «а~». Счёт сохраняется в браузере.
+      Можно подменить <code>photo.png</code>. Чтобы использовать свой звук, положите <code>moan.mp3</code>
+      рядом с <code>index.html</code> — он подставится автоматически.
+    </div>
+    <!-- Optional user-provided file -->
+    <audio id="moanFile" src="moan.mp3" preload="auto"></audio>
+  </div>
+
+  <script>
+  (function(){
+    const countEl = document.getElementById('count');
+    const bestEl  = document.getElementById('best');
+    const photo   = document.getElementById('photo');
+    const btnReset= document.getElementById('reset');
+    const btnSwap = document.getElementById('swap');
+    const btnSound= document.getElementById('soundToggle');
+    const moanFile= document.getElementById('moanFile');
+
+    const LS_KEY = 'pups_count_v1';
+    const BEST_KEY = 'pups_best_v1';
+    const SOUND_KEY = 'pups_sound_on_v1';
+
+    let count = parseInt(localStorage.getItem(LS_KEY) || '0', 10);
+    let best  = parseInt(localStorage.getItem(BEST_KEY) || '0', 10);
+    let soundOn = localStorage.getItem(SOUND_KEY);
+    soundOn = soundOn === null ? true : (soundOn === '1');
+
+    // WebAudio setup (procedural "anime-style" vowel)
+    let ac;
+    function ensureAC(){
+      if(!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+      if(ac.state === 'suspended') ac.resume();
+    }
+    function playMoan(){
+      if(!soundOn) return;
+      ensureAC();
+
+      // If a moan.mp3 file exists and can play, prefer it
+      if (moanFile && moanFile.src && !moanFile.src.endsWith('#disabled')) {
+        try {
+          moanFile.currentTime = 0;
+          moanFile.play();
+          return;
+        } catch(e){ /* fallback to synth */ }
+      }
+
+      const now = ac.currentTime;
+      const master = ac.createGain();
+      master.gain.value = 0.0;
+      master.connect(ac.destination);
+
+      // Breath noise
+      const noiseBuf = ac.createBuffer(1, ac.sampleRate * 1.2, ac.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i=0;i<data.length;i++){ data[i] = (Math.random()*2-1) * 0.25; }
+      const noise = ac.createBufferSource();
+      noise.buffer = noiseBuf; noise.start();
+
+      const bp = ac.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = 0.8;
+      noise.connect(bp);
+
+      // Main vowel osc with gentle vibrato
+      const osc = ac.createOscillator();
+      osc.type = 'sine'; osc.frequency.setValueAtTime(230, now);
+      const lfo = ac.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 6;
+      const lfoGain = ac.createGain(); lfoGain.gain.value = 8;
+      lfo.connect(lfoGain).connect(osc.frequency);
+
+      const voice = ac.createGain(); voice.gain.value = 0;
+      osc.connect(voice); bp.connect(voice);
+      voice.connect(master);
+
+      // ADSR envelope
+      const A = 0.03, D = 0.45, S = 0.0, R = 0.35;
+      master.gain.cancelScheduledValues(now);
+      master.gain.setValueAtTime(0.0, now);
+      master.gain.linearRampToValueAtTime(0.5, now + A);
+      master.gain.exponentialRampToValueAtTime(0.12, now + A + D);
+      master.gain.linearRampToValueAtTime(0.0, now + A + D + R);
+
+      osc.start(); lfo.start();
+      setTimeout(()=>{ try{ osc.stop(); lfo.stop(); noise.stop(); }catch(e){} }, (A+D+R+0.05)*1000);
+    }
+
+    function render(){
+      countEl.textContent = count;
+      bestEl.textContent  = best;
+      btnSound.textContent = 'Звук: ' + (soundOn ? 'вкл' : 'выкл');
+      btnSound.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+    }
+    function add(n=1){
+      count += n;
+      if(count > best){ best = count; localStorage.setItem(BEST_KEY, String(best)); }
+      localStorage.setItem(LS_KEY, String(count));
+      render();
+    }
+    function makeFloatLabel(x,y){
+      const span = document.createElement('span');
+      span.className = 'floating';
+      span.textContent = '+1 пупс';
+      span.style.left = x + 'px';
+      span.style.top  = y + 'px';
+      span.style.fontSize = (16 + Math.random()*10) + 'px';
+      span.style.color = 'hsl(' + (200 + Math.random()*60) + ' 100% 80%)';
+      document.body.appendChild(span);
+      span.addEventListener('animationend', () => span.remove());
+    }
+    function spawnExplosion(x,y){
+      const ring = document.createElement('div');
+      ring.className = 'shockwave';
+      ring.style.left = x + 'px'; ring.style.top = y + 'px';
+      document.body.appendChild(ring);
+      requestAnimationFrame(()=>{ ring.style.transform = 'translate(-50%,-50%) scale(6)'; ring.style.opacity = '0'; });
+      ring.addEventListener('transitionend', ()=> ring.remove());
+
+      const particles = 18 + Math.floor(Math.random()*10);
+      for (let i=0;i<particles;i++){
+        const p = document.createElement('div');
+        p.className = 'particle';
+        p.style.left = x + 'px'; p.style.top = y + 'px';
+        const hue = 190 + Math.random()*80;
+        p.style.background = 'hsl(' + hue + ' 100% 85%)';
+        p.style.boxShadow = '0 0 12px hsla(' + hue + ', 100%, 70%, .8)';
+        const angle = Math.random() * Math.PI * 2;
+        const distance = 30 + Math.random() * 110;
+        const dx = Math.cos(angle) * distance;
+        const dy = Math.sin(angle) * distance;
+        document.body.appendChild(p);
+        requestAnimationFrame(()=>{ p.style.transform = 'translate(-50%,-50%) translate(' + dx + 'px,' + dy + 'px)'; p.style.opacity = '0'; });
+        p.addEventListener('transitionend', ()=> p.remove());
+      }
+    }
+
+    function handleClick(evt){
+      const x = (evt.touches ? evt.touches[0].clientX : evt.clientX);
+      const y = (evt.touches ? evt.touches[0].clientY : evt.clientY);
+      add(1);
+      makeFloatLabel(x,y);
+      spawnExplosion(x,y);
+      playMoan();
+      photo.classList.add('active');
+      setTimeout(()=>photo.classList.remove('active'), 80);
+    }
+
+    photo.addEventListener('click', handleClick);
+    photo.addEventListener('touchstart', handleClick, {passive:true});
+
+    // Gestures to unlock audio on iOS
+    window.addEventListener('pointerdown', ()=>{ try{ensureAC();}catch(e){} }, {once:true});
+
+    btnReset.addEventListener('click', () => {
+      count = 0; localStorage.setItem(LS_KEY, '0'); render();
+    });
+    btnSwap.addEventListener('click', async () => {
+      const input = document.createElement('input');
+      input.type = 'file'; input.accept = 'image/*';
+      input.onchange = () => {
+        const file = input.files && input.files[0]; if(!file) return;
+        const reader = new FileReader(); reader.onload = e => { photo.src = e.target.result; };
+        reader.readAsDataURL(file);
+      };
+      input.click();
+    });
+    btnSound.addEventListener('click', ()=>{
+      soundOn = !soundOn;
+      localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0');
+      render();
+    });
+
+    // Context menu off on image
+    photo.addEventListener('contextmenu', (e)=>e.preventDefault());
+
+    render();
+  })();
+  </script>
+</body>
+</html>
