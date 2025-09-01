@@ -55,7 +55,6 @@
       </div>
       <div class="controls">
         <button id="reset">Сбросить</button>
-        <button id="swap">Сменить фото</button>
         <button id="soundToggle" aria-pressed="true">Звук: вкл</button>
       </div>
     </div>
@@ -64,11 +63,9 @@
       <img id="photo" class="photo" src="photo.png" alt="Фото для кликов" draggable="false" />
     </div>
     <div class="footer small">
-      Кликни по кругу — «+1 пупс», мини‑взрыв и аниме‑стайл голосовой «а~». Счёт сохраняется в браузере.
-      Можно подменить <code>photo.png</code>. Чтобы использовать свой звук, положите <code>moan.mp3</code>
-      рядом с <code>index.html</code> — он подставится автоматически.
+      Кликни по кругу — «+1 пупс», мини-взрыв и аниме-стайл голосовой «a~». Счёт сохраняется в браузере.
+      Фото зафиксировано (без замены). Для собственного звука положите <code>moan.mp3</code> рядом с <code>index.html</code>.
     </div>
-    <!-- Optional user-provided file -->
     <audio id="moanFile" src="moan.mp3" preload="auto"></audio>
   </div>
 
@@ -78,7 +75,6 @@
     const bestEl  = document.getElementById('best');
     const photo   = document.getElementById('photo');
     const btnReset= document.getElementById('reset');
-    const btnSwap = document.getElementById('swap');
     const btnSound= document.getElementById('soundToggle');
     const moanFile= document.getElementById('moanFile');
 
@@ -91,7 +87,6 @@
     let soundOn = localStorage.getItem(SOUND_KEY);
     soundOn = soundOn === null ? true : (soundOn === '1');
 
-    // WebAudio setup (procedural "anime-style" vowel)
     let ac;
     function ensureAC(){
       if(!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -100,51 +95,26 @@
     function playMoan(){
       if(!soundOn) return;
       ensureAC();
-
-      // If a moan.mp3 file exists and can play, prefer it
       if (moanFile && moanFile.src && !moanFile.src.endsWith('#disabled')) {
-        try {
-          moanFile.currentTime = 0;
-          moanFile.play();
-          return;
-        } catch(e){ /* fallback to synth */ }
+        try { moanFile.currentTime = 0; moanFile.play(); return; } catch(e){}
       }
-
       const now = ac.currentTime;
-      const master = ac.createGain();
-      master.gain.value = 0.0;
-      master.connect(ac.destination);
-
-      // Breath noise
+      const master = ac.createGain(); master.gain.value = 0.0; master.connect(ac.destination);
       const noiseBuf = ac.createBuffer(1, ac.sampleRate * 1.2, ac.sampleRate);
       const data = noiseBuf.getChannelData(0);
       for (let i=0;i<data.length;i++){ data[i] = (Math.random()*2-1) * 0.25; }
-      const noise = ac.createBufferSource();
-      noise.buffer = noiseBuf; noise.start();
-
-      const bp = ac.createBiquadFilter();
-      bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = 0.8;
-      noise.connect(bp);
-
-      // Main vowel osc with gentle vibrato
-      const osc = ac.createOscillator();
-      osc.type = 'sine'; osc.frequency.setValueAtTime(230, now);
+      const noise = ac.createBufferSource(); noise.buffer = noiseBuf; noise.start();
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = 0.8; noise.connect(bp);
+      const osc = ac.createOscillator(); osc.type = 'sine'; osc.frequency.setValueAtTime(230, now);
       const lfo = ac.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 6;
-      const lfoGain = ac.createGain(); lfoGain.gain.value = 8;
-      lfo.connect(lfoGain).connect(osc.frequency);
-
-      const voice = ac.createGain(); voice.gain.value = 0;
-      osc.connect(voice); bp.connect(voice);
-      voice.connect(master);
-
-      // ADSR envelope
-      const A = 0.03, D = 0.45, S = 0.0, R = 0.35;
+      const lfoGain = ac.createGain(); lfoGain.gain.value = 8; lfo.connect(lfoGain).connect(osc.frequency);
+      const voice = ac.createGain(); voice.gain.value = 0; osc.connect(voice); bp.connect(voice); voice.connect(master);
+      const A = 0.03, D = 0.45, R = 0.35;
       master.gain.cancelScheduledValues(now);
       master.gain.setValueAtTime(0.0, now);
       master.gain.linearRampToValueAtTime(0.5, now + A);
       master.gain.exponentialRampToValueAtTime(0.12, now + A + D);
       master.gain.linearRampToValueAtTime(0.0, now + A + D + R);
-
       osc.start(); lfo.start();
       setTimeout(()=>{ try{ osc.stop(); lfo.stop(); noise.stop(); }catch(e){} }, (A+D+R+0.05)*1000);
     }
@@ -179,11 +149,9 @@
       document.body.appendChild(ring);
       requestAnimationFrame(()=>{ ring.style.transform = 'translate(-50%,-50%) scale(6)'; ring.style.opacity = '0'; });
       ring.addEventListener('transitionend', ()=> ring.remove());
-
       const particles = 18 + Math.floor(Math.random()*10);
       for (let i=0;i<particles;i++){
-        const p = document.createElement('div');
-        p.className = 'particle';
+        const p = document.createElement('div'); p.className = 'particle';
         p.style.left = x + 'px'; p.style.top = y + 'px';
         const hue = 190 + Math.random()*80;
         p.style.background = 'hsl(' + hue + ' 100% 85%)';
@@ -211,30 +179,10 @@
 
     photo.addEventListener('click', handleClick);
     photo.addEventListener('touchstart', handleClick, {passive:true});
-
-    // Gestures to unlock audio on iOS
     window.addEventListener('pointerdown', ()=>{ try{ensureAC();}catch(e){} }, {once:true});
 
-    btnReset.addEventListener('click', () => {
-      count = 0; localStorage.setItem(LS_KEY, '0'); render();
-    });
-    btnSwap.addEventListener('click', async () => {
-      const input = document.createElement('input');
-      input.type = 'file'; input.accept = 'image/*';
-      input.onchange = () => {
-        const file = input.files && input.files[0]; if(!file) return;
-        const reader = new FileReader(); reader.onload = e => { photo.src = e.target.result; };
-        reader.readAsDataURL(file);
-      };
-      input.click();
-    });
-    btnSound.addEventListener('click', ()=>{
-      soundOn = !soundOn;
-      localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0');
-      render();
-    });
-
-    // Context menu off on image
+    btnReset.addEventListener('click', () => { count = 0; localStorage.setItem(LS_KEY, '0'); render(); });
+    btnSound.addEventListener('click', ()=>{ soundOn = !soundOn; localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0'); render(); });
     photo.addEventListener('contextmenu', (e)=>e.preventDefault());
 
     render();
